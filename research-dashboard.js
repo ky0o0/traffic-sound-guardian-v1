@@ -1,7 +1,7 @@
-import { requireElements, RESEARCH_IDS } from './page-elements.js?v=1.7.6';
-import { ResearchSession } from './research.js?v=1.7.6';
-import { WARNING_TARGETS } from './detection.js?v=1.7.6';
-import { debugCategoryName } from './debug.js?v=1.7.6';
+import { requireElements, RESEARCH_IDS } from './page-elements.js?v=1.7.7';
+import { ResearchSession } from './research.js?v=1.7.7';
+import { WARNING_TARGETS } from './detection.js?v=1.7.7';
+import { debugCategoryName } from './debug.js?v=1.7.7';
 const $ = id => document.getElementById(id);
 const state = new ResearchSession(Object.keys(WARNING_TARGETS));
 const dictionaries = {
