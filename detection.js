@@ -81,16 +81,44 @@ export function chooseTarget(scores, thresholds = {}) {
   return choose(TARGETS) ?? choose(SECONDARY_BELLS);
 }
 
+// Keep the visual hold independent of acoustic requests. All siren variants
+// share a family. Generic bells must never displace a traffic-class request.
+const family = name => {
+  const index = TARGETS[name]?.index;
+  return index === 302 ? 'horn' : index === 198 ? 'bike' :
+    index !== undefined ? 'siren' : 'other';
+};
+export const CUE_SPACING_MS = 350; // 20 ms lead + 2 x 110 ms + 85 ms gap
 export class WarningGate {
   constructor() { this.reset(); }
-  reset() { this.active = false; this.lastPositive = -Infinity; this.target = null; }
+  reset() {
+    this.active = false;
+    this.lastPositive = this.lastCue = -Infinity;
+    this.target = this.cueTarget = null;
+    this.seen = new Map();
+  }
   // Each valid YAMNet result is sufficient. A missing/dropped frame does
   // not qualify, and there is no longer a consecutive-frame streak to reset.
   breakSequence() {}
-  observe(target, now, minScore = DEFAULT_THRESHOLD) {
+  observe(target, now, minScore = DEFAULT_THRESHOLD, scores, thresholds) {
+    this.cueTarget = null;
     this.expire(now);
     if (target && Number.isFinite(target.score) && Number.isFinite(minScore) &&
         minScore >= 0.01 && minScore <= 0.50 && target.score >= minScore) {
+      const candidates = scores ? Object.keys(TARGETS)
+        .map(name => chooseTarget({ [name]: scores[name] }, thresholds))
+        .filter(Boolean).sort((a, b) => b.score - a.score) : [];
+      if (!candidates.length) candidates.push(target);
+      for (const candidate of candidates) {
+        const key = family(candidate.name);
+        const fresh = now - (this.seen.get(key) ?? -Infinity) >= WARNING_HOLD_MS;
+        this.seen.set(key, now);
+        // Coalesce simultaneous onsets. Do not queue delayed sounds after mute.
+        if (fresh && (!this.active || key !== 'other') && now - this.lastCue >= CUE_SPACING_MS) {
+          this.cueTarget = candidate;
+          this.lastCue = now;
+        }
+      }
       this.active = true;
       this.lastPositive = now;
       this.target = target;

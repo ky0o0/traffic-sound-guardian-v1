@@ -143,7 +143,9 @@ export const TEXT = {
     '音声窓の終端と測定したWorker往復時間を用い、逐次処理の待ち時間を加算します。イベント前から陽性の場合は遅延を算出しません。実環境のマイク・Bluetooth・道路環境の遅延は測定していません。',
     'Uses window end times and measured worker round trips with sequential backlog. Bursts already active before onset do not yield latency. Actual microphone, Bluetooth and road-environment latency is not measured.'
   ],
-  timely: ['イベント終了までに応答', 'Responded by event end'],
+  timely: ['遅延測定分のうち終了まで', 'By end / timed matches'],
+  timelyScores: ['時間内の新規陽性 / 全イベント', 'Timely score onsets / all events'],
+  timelyCues: ['時間内の模擬通知要求 / 全イベント', 'Timely simulated requests / all events'],
   prepareSplit: ['録音グループでデータを分割', 'Split by recording group'],
   splitNote: ['10録音グループ以上で約70%を検証用、残りを最終テスト用に固定します。正解ラベルと録音IDを先に確認してください。各種類の推奨値には検証用の正例・負例が各2件以上必要です。',
     'With at least 10 recording groups, fix about 70% for validation and the rest for final testing. Verify labels and recording IDs first. Each recommendation needs at least two positive and two negative validation clips.'
@@ -319,7 +321,9 @@ export const ZH = Object.freeze({
   "slow": "平均 Worker 处理时间超过 480 毫秒，实时处理时可能出现排队延迟。",
   "latency": "模拟响应延迟（秒）",
   "latencyNote": "根据分析窗口结束时间、Worker 往返耗时以及顺序处理等待时间估计。若检测在声音出现前已触发，则不计算延迟。没有测量真实麦克风、蓝牙或道路环境中的延迟。",
-  "timely": "是否在声音结束前响应",
+  "timely": "按时响应 / 可测延迟的匹配",
+  "timelyScores": "及时首次越线 / 全部事件",
+  "timelyCues": "及时模拟提示请求 / 全部事件",
   "prepareSplit": "按原始录音分组划分数据",
   "splitNote": "至少需要 10 个录音分组，约 70% 用作验证集，其余用于最终测试。请先确认正确答案和录音分组 ID。每类阈值推荐至少需要 2 个正例和 2 个负例。",
   "exploratory": "探索性分析：这里使用同一批数据比较阈值，不能把结果当作最终泛化性能。",
