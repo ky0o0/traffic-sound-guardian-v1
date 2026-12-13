@@ -1,8 +1,9 @@
 import {
   TARGETS,
   chooseTarget,
-  WarningGate
-} from './detection.js?v=1.7.6';
+  WarningGate,
+  CUE_SPACING_MS
+} from './detection.js?v=1.8.0';
 
 export const IDS = ['bell', 'horn', 'siren', 'police', 'ambulance', 'fire'];
 export const NAMES = Object.keys(TARGETS);
@@ -14,7 +15,9 @@ export const MODEL = {
   runtime: 'MediaPipe 0.10.21'
 };
 export const CONFIG = {
-  version: '1.6.0',
+  version: '1.8.0',
+  cueSpacingMs: CUE_SPACING_MS,
+  cuePolicy: 'one request per fresh family; secondary bells at default unless supplied',
   warningHoldMs: 1000,
   defaultThreshold: 0.10,
   uiThresholdMin: 0.01,
@@ -77,12 +80,13 @@ export function replay(windows, thresholds) {
     const target = chooseTarget(w.scores, thresholds);
     // Sequential virtual real-time scheduling, using measured worker round trips.
     ready = Math.max(ready, w.end) + w.roundTripMs / 1000;
-    const active = gate.observe(target, ready * 1000, target ? thresholds[target.name] : .1);
+    const active = gate.observe(target, ready * 1000, thresholds?.[target?.name] ?? .1, w.scores, thresholds);
     return {
       ...w,
       labels: predict(w, thresholds),
       triggered: !!target,
       warningActive: active,
+      cueTarget: gate.cueTarget?.name ?? null,
       simulatedReady: ready
     };
   });
@@ -145,6 +149,8 @@ function eventMetrics(clips, thresholds, groups) {
       fp: 0,
       fn: 0,
       tn: 0,
+      timelyCues: 0,
+      timelyScores: 0,
       latencies: []
     }]));
   for (const clip of clips) {
@@ -160,6 +166,7 @@ function eventMetrics(clips, thresholds, groups) {
             burst = {
               start: w.start,
               end: w.end,
+              firstEnd: w.end,
               ready: w.simulatedReady
             };
             bursts.push(burst);
@@ -168,6 +175,16 @@ function eventMetrics(clips, thresholds, groups) {
       }
       const used = new Set(),
         c = counts[key];
+      // Match the first evidence of each burst, never a later extension.
+      // Within each key truth intervals are disjoint. Each request is credited once.
+      const timely = (e, end, ready) => end > e.start && ready >= e.start && ready <= e.end;
+      for (const e of actual) {
+        if (bursts.some(b => timely(e, b.firstEnd, b.ready))) c.timelyScores++;
+        if (windows.some(w => {
+          const id = IDS[NAMES.indexOf(w.cueTarget)];
+          return (groups ? grouped([id])[0] : id) === key && timely(e, w.end, w.simulatedReady);
+        })) c.timelyCues++;
+      }
       for (const b of bursts) {
         const index = actual.findIndex((e, i) => !used.has(i) && b.start < e.end && b.end > e.start);
         if (index < 0) c.fp++;
@@ -176,7 +193,7 @@ function eventMetrics(clips, thresholds, groups) {
           used.add(index);
           const e = actual[index];
           // An already-active burst cannot measure onset response latency.
-          if (b.ready >= e.start) c.latencies.push({
+          if (b.firstEnd > e.start && b.ready >= e.start) c.latencies.push({
             seconds: b.ready - e.start,
             timely: b.ready <= e.end
           });
@@ -187,6 +204,10 @@ function eventMetrics(clips, thresholds, groups) {
   }
   return Object.fromEntries(keys.map(k => [k, {
     ...metrics(counts[k], true),
+    timelyScores: counts[k].timelyScores,
+    timelyCues: counts[k].timelyCues,
+    timelyRecall: divide(counts[k].timelyScores, counts[k].tp + counts[k].fn),
+    timelyCueRecall: divide(counts[k].timelyCues, counts[k].tp + counts[k].fn),
     latencies: counts[k].latencies
   }]));
 }
@@ -221,6 +242,13 @@ export function analyse(clips, thresholds, level = 'clip', groups = false) {
     fn: 0,
     tn: 0
   });
+  const micro = metrics(totals, level === 'event');
+  if (level === 'event') {
+    for (const [name, numerator] of [['timelyRecall', 'timelyScores'], ['timelyCueRecall', 'timelyCues']]) {
+      micro[numerator] = Object.values(byClass).reduce((n, c) => n + c[numerator], 0);
+      micro[name] = divide(micro[numerator], micro.support);
+    }
+  }
   return {
     level,
     groups,
@@ -231,7 +259,7 @@ export function analyse(clips, thresholds, level = 'clip', groups = false) {
     units: level === 'event' ? eligible.reduce((n, c) => n + mergedEvents(c.events, groups).length, 0) : items
       .length,
     byClass,
-    micro: metrics(totals, level === 'event'),
+    micro,
     clipCounts: level === 'clip' ? {
       exact: items.filter(i => i.truth.length === i.pred.length && i.truth.every(x => i.pred.includes(x)))
         .length,
@@ -387,6 +415,7 @@ export function exportData(clips, thresholds, split, revealed, recommendations, 
       'Complete time annotation is required for window/event metrics.',
       'Grouped siren prediction is OR across four independently thresholded classes; raw scores are retained separately.',
       'Simulated latency includes window collection and measured worker round trips, not hardware microphone latency.',
+      'Timely recall uses all annotated events. A cue is a virtual request, with no device output or human response measured.',
       'Exploratory results cannot be reported as held-out generalization.',
       'Source group IDs are user supplied; the app cannot detect shared recordings.'
     ]
@@ -396,7 +425,7 @@ export function csv(data) {
   const columns = ['record', 'file', 'duration', 'sourceGroup', 'split', 'events', 'annotationComplete',
     'truth', 'predicted', 'correctExact', 'start', 'end', 'triggered', 'warningActive', 'inferenceMs',
     'roundTripMs', 'offlineMs', ...NAMES.map(n => 'score:' + n), ...NAMES.map(n => 'threshold:' + n),
-    'metric', 'value', 'model', 'config'
+    'metric', 'value', 'model', 'config', 'simulatedReady', 'cueTarget'
   ];
   const rows = [columns];
   const add = o => rows.push(columns.map(k => o[k] ?? ''));
@@ -436,6 +465,8 @@ export function csv(data) {
       predicted: w.labels.join('|'),
       triggered: w.triggered,
       warningActive: w.warningActive,
+      simulatedReady: w.simulatedReady,
+      cueTarget: w.cueTarget,
       inferenceMs: w.inferenceMs,
       roundTripMs: w.roundTripMs,
       ...Object.fromEntries(NAMES.map(n => ['score:' + n, w.scores[n]]))

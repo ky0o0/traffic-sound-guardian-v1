@@ -396,7 +396,7 @@ test(
       }
     };
     const d = exportData([a, b], cfg, split, false, null, 'balanced');
-    assert.equal(d.config.version,'1.6.0');
+    assert.equal(d.config.version,'1.8.0');
     assert.equal(d.config.warningHoldMs,1000);
     assert.equal(d.config.defaultThreshold,.10);
     assert.equal(d.config.uiThresholdStep,.05);

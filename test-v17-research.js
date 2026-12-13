@@ -25,3 +25,22 @@ test('research whitelists metadata and does not retain audio or microphone devic
  const r=new ResearchSession(['Bell']);r.start(1700000000000,100);r.observe(data(1,{pcm:new Float32Array(100),samples:[1],microphone:{label:'Input',basis:'track-label',deviceId:'private-id'}}));
  const saved=JSON.stringify(r);assert.doesNotMatch(saved,/pcm|samples|private-id|deviceId/);
 });
+
+test('missing capture windows are counted once and mute is distinct from a scheduled tone',()=>{
+ const r=new ResearchSession(['Bell']);
+ r.start(1700000000000,100);
+ r.observe(data(1,{windowSequence:1,warning:'Bell',toneScheduled:false,resultAgeMs:50}));
+ r.observe(data(2,{windowSequence:4,warning:'Bell',toneScheduled:true,resultAgeMs:700}));
+ assert.equal(r.missingWindows,2);
+ assert.deepEqual(r.records.map(v=>v.missingBefore),[0,null,2,null]);
+ assert.equal(r.records[1].toneScheduled,false);
+ assert.equal(r.records[3].toneScheduled,true);
+ assert.equal(r.records[2].resultAgeMs,700);
+ const rows=r.csv().split('\r\n');
+ assert.ok(rows[2].endsWith('"false"') && rows[4].endsWith('"true"'));
+ for(let i=5;i<120;i++)r.observe(data(i,{windowSequence:i}));
+ assert.equal(r.records.at(-1).missingTotal,2);
+ r.start(1700000000000,200);
+ r.observe(data(1,{windowSequence:2}));
+ assert.equal(r.records[0].missingBefore,1);
+});

@@ -1,5 +1,5 @@
-import { bindApplicationElements } from './page-elements.js?v=1.7.6';
-import { allowedLanguage, initialLanguage, translateApp } from './app-i18n.js?v=1.7.6';
+import { bindApplicationElements } from './page-elements.js?v=1.8.0';
+import { allowedLanguage, initialLanguage, translateApp } from './app-i18n.js?v=1.8.0';
 import {
   createThresholdSettings,
   thresholdsForMode,
@@ -7,11 +7,11 @@ import {
   STANDARD_THRESHOLD_STORAGE_KEY,
   THRESHOLD_STOPS,
   nearestThreshold,
-} from './threshold-settings.js?v=1.7.6';
-import { createMicrophoneView } from './microphone-view.js?v=1.7.6';
-import { createDebugView } from './debug-view.js?v=1.7.6';
-import { createApplicationView } from './application-view.js?v=1.7.6';
-import { createMicrophoneVisualizer } from './microphone-visualizer.js?v=1.7.6';
+} from './threshold-settings.js?v=1.8.0';
+import { createMicrophoneView } from './microphone-view.js?v=1.8.0';
+import { createDebugView } from './debug-view.js?v=1.8.0';
+import { createApplicationView } from './application-view.js?v=1.8.0';
+import { createMicrophoneVisualizer } from './microphone-visualizer.js?v=1.8.0';
 import {
   WarningGate,
   WARNING_TARGETS,
@@ -19,10 +19,10 @@ import {
   effectiveThreshold,
   DEFAULT_THRESHOLD,
   WARNING_HOLD_MS,
-} from './detection.js?v=1.7.6';
+} from './detection.js?v=1.8.0';
 import { AudioWindowBuffer } from './audio-window.js';
-import { microphoneSourceEvidence, safeTrackSettings } from './mic-source.js?v=1.7.6';
-import { debugCategoryName } from './debug.js?v=1.7.6';
+import { microphoneSourceEvidence, safeTrackSettings } from './mic-source.js?v=1.8.0';
+import { debugCategoryName } from './debug.js?v=1.8.0';
 
 // Confirmed Japanese and English Google Forms short links, supplied directly by the form owner.
 // Navigation sends neither microphone samples nor recognition scores.
@@ -558,12 +558,9 @@ function receiveResult(s, data) {
   const threshold = target?.name
     ? effectiveThreshold(activeThresholds()[target.name] ?? DEFAULT_THRESHOLD)
     : DEFAULT_THRESHOLD;
-  // Only the inactive -> active transition counts as a NEW warning.
-  // A late JavaScript timer must not make an expired warning look continuous.
-  const wasActive = s.gate.active && now - s.gate.lastPositive < WARNING_HOLD_MS;
-  s.gate.observe(target, now, threshold);
-  const newWarning = !wasActive && s.gate.active;
-  if (newWarning) playAlertTone(s);
+  s.gate.observe(target, now, threshold, data.trafficScores, activeThresholds());
+  const cue = s.gate.cueTarget;
+  const toneScheduled = cue ? playAlertTone(s) : false;
   // Research receives only real scalar results and browser-reported metadata. No PCM.
   if (ui['debug-panel'])
     window.dispatchEvent?.(
@@ -576,7 +573,11 @@ function receiveResult(s, data) {
           top5: data.debug?.top5 ?? null,
           scores: data.trafficScores ?? null,
           thresholds: { ...activeThresholds() },
-          warning: newWarning ? target?.name : null,
+          warning: cue?.name ?? null,
+          toneScheduled,
+          windowSequence: completedFrame.sequence,
+          windowEndSeconds: completedFrame.endTime,
+          resultAgeMs: now - completedFrame.receivedAt,
           inputSampleRate: safeTrackSettings(s.stream?.getAudioTracks()[0]).sampleRate ?? null,
           contextSampleRate: s.context.sampleRate,
           microphone: microphoneSourceEvidence(s.stream?.getAudioTracks()[0], s.reportedAudioInputs),
@@ -630,7 +631,7 @@ async function connectCapture(s) {
   s.silent.gain.value = 0;
   if (context.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
     try {
-      await context.audioWorklet.addModule(new URL('./capture-worklet.js?v=1.7.6', import.meta.url));
+      await context.audioWorklet.addModule(new URL('./capture-worklet.js?v=1.8.0', import.meta.url));
       if (!isCurrent(s)) return;
       s.node = new AudioWorkletNode(context, 'guardian-capture', {
         numberOfInputs: 1,
@@ -808,7 +809,7 @@ async function start() {
           : '入力エラー';
       fail(s, error);
     });
-    s.worker = new Worker(new URL('./classifier-worker.js?v=1.7.6', import.meta.url));
+    s.worker = new Worker(new URL('./classifier-worker.js?v=1.8.0', import.meta.url));
     const ready = new Promise((resolve, reject) => {
       s.rejectReady = reject;
       s.worker.onmessage = ({ data }) => {

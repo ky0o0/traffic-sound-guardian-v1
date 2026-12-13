@@ -1,4 +1,4 @@
-# Traffic Sound Guardian V1.7.6
+# Traffic Sound Guardian V1.8.0
 
 A local, browser-based research prototype for recognizing surrounding traffic
 warning sounds. The website is published on GitHub Pages. Standard supports the original circular
@@ -52,10 +52,30 @@ It delegates presentation without handing audio ownership to a view:
 | `alert-tone-preview.js` | Separate, unchanged output-only preview and existing Safari policy |
 
 The YAMNet model, 521-class output, eleven labels, 0.975-second window, 480ms hop,
-warning priority/hold behavior, capture graph and output waveforms/levels are
-preserved. Tests lock eight coordinator function ASTs, eight protected modules,
-and the eight pinned model/runtime assets. No raw audio is automatically uploaded
-or persisted. Downloaded CSV contains scalar metadata, not PCM or recordings.
+visual priority, 1 s hold, capture graph and output waveforms/levels are
+preserved. In 1.8.0 a newly qualifying horn, bicycle bell or siren family
+can request a cue even under a stronger held class. Siren subtypes share one
+family. Simultaneous onsets and requests within 350 ms coalesce without a
+delayed replay. A class rearms after 1 s without positive evidence. The
+research event reports the requested label and whether audio was scheduled.
+No raw audio is automatically uploaded or persisted. Downloaded CSV contains scalar metadata, not PCM or recordings.
+
+AI Test retains overlap metrics and latency among measurable matches. Timely
+recall divides qualifying new score bursts or simulated cue requests by **all**
+annotated events, including misses. The first evidence must include post-onset
+samples and be ready by the end. File replay models sequential processing,
+without live frame replacement, playback, acoustic delay or human reaction.
+Six annotated classes include fire truck siren (319), not fire alarm. The
+five auxiliary bells use default thresholds in AI Test when scores exist.
+A source-group split cannot rule out prior exposure across studies.
+
+Test CSV reports capture sequence, audio-clock window end and estimated
+window-end-to-result age. Missing sequence numbers count analysis windows
+without delivered results, including replaced pending windows. Only inference
+rows carry a gap increment. The cumulative count survives the 100-row cap,
+but a trailing gap without any later result cannot be observed. Warning
+rows record whether the tone was scheduled, even when muted. Neither this
+flag nor the audio clock measures acoustic output. Keep separate time bases.
 
 ## Development and verification
 
