@@ -1073,3 +1073,18 @@ test('a fresh traffic family under a louder siren requests one actual pair of os
  }
  h.stop();
 });
+
+test('Test capture reports the completed sequence, age and muted request',async()=>{
+ const h=await harness({storedAlert:'false'});
+ h.now(110);h.frame(1);h.frame(2);h.frame(3);
+ h.now(240);h.emit(1,null,{trafficScores:{Siren:.8}});
+ h.now(620);h.emit(3,null,{trafficScores:{Siren:.7}});
+ const logs=h.dispatched.filter(x=>x.type==='tsg:research').map(x=>x.detail);
+ assert.deepEqual(logs.map(x=>x.windowSequence),[1,3]);
+ assert.equal(logs[0].resultAgeMs,130);
+ assert.equal(logs[0].warning,'Siren');
+ assert.equal(logs[0].toneScheduled,false);
+ assert.equal(logs[1].warning,null);
+ assert.equal(h.oscillators.length,0);
+ h.stop();
+});

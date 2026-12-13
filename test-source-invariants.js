@@ -7,7 +7,7 @@ const expected=JSON.parse(read('./audit/comprehensive-audit/protected-algorithms
 // Keep the historical audit intact. Re-pin only the two intentional policy
 // changes, with live, replay and muted-output regressions in the test suite.
 const policy = {
-  receiveResult: '0bdd9a7364485f3137884507032029c137a1ffa07678063e5572754d4dd095e6',
+  receiveResult: '4784eabe7b24e671b859bd371a0b8eccb9d4b7395803711c941fa8654a67b322',
   'detection.js': 'b8ddd0e2b93280b869a41b6405a71ffbb221888db23cb2eb315cdd1e438181bf'
 };
 const coordinator=parseModule(read('./app.js'));

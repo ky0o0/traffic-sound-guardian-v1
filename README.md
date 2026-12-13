@@ -69,6 +69,14 @@ Six annotated classes include fire truck siren (319), not fire alarm. The
 five auxiliary bells use default thresholds in AI Test when scores exist.
 A source-group split cannot rule out prior exposure across studies.
 
+Test CSV reports capture sequence, audio-clock window end and estimated
+window-end-to-result age. Missing sequence numbers count analysis windows
+without delivered results, including replaced pending windows. Only inference
+rows carry a gap increment. The cumulative count survives the 100-row cap,
+but a trailing gap without any later result cannot be observed. Warning
+rows record whether the tone was scheduled, even when muted. Neither this
+flag nor the audio clock measures acoustic output. Keep separate time bases.
+
 ## Development and verification
 
 The website is static and has no runtime npm dependencies or build step.
